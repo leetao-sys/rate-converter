@@ -1,6 +1,6 @@
 # 汇率换算器
 
-一个轻量的 Windows 桌面汇率换算小工具。
+一个轻量的 Windows 桌面汇率换算小工具，附带同一套逻辑的 iOS 版（SwiftUI，见 [`ios/`](ios/README.md)）。
 
 - 默认显示 **人民币 CNY、港币 HKD、日元 JPY、美元 USD**，可随时添加其他约 160 种货币，鼠标移到卡片上点 ✕ 可移除
 - 修改任意一种货币的金额，其余货币立即同步换算
@@ -34,6 +34,20 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 修改图标后运行 `tools\make-icon.ps1` 重新生成 `assets\app.ico`。
 
+## iOS 版
+
+`ios\` 下是同一套换算逻辑的 SwiftUI 实现，用 iOS 27 SDK 构建（最低运行 iOS 17）。
+
+需要 **macOS + Xcode 27**——iOS 应用无法在 Windows 上编译：
+
+```bash
+cd ios
+xcodebuild -project RateConverter.xcodeproj -scheme RateConverter \
+  -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
+```
+
+详见 [`ios/README.md`](ios/README.md)，里面有功能对应表、签名步骤，以及没有 Mac 时用 GitHub Actions 编译的办法。
+
 ## 目录
 
 | 路径 | 说明 |
@@ -45,3 +59,5 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src\Calc.cs` | 输入解析与数字格式化 |
 | `src\Store.cs` | 设置与汇率缓存（保存在 `%APPDATA%\RateConverter`） |
 | `src\Ui.cs` | 配色与控件样式 |
+| `ios\` | iOS 版 SwiftUI 工程（需 macOS + Xcode 27） |
+| `tools\make-ios-icon.ps1` | 生成 iOS 的 1024×1024 图标 |

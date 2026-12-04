@@ -1,0 +1,78 @@
+# 在 macOS runner 上编译 iOS 版，产出模拟器包和未签名 ipa。
+#
+# 用法：把本文件复制到仓库的 .github/workflows/ios-build.yml，然后
+#   - 在 Actions 页面手动触发（workflow_dispatch），或
+#   - 推送到 main 且改动落在 ios/ 下时自动触发
+#
+# 未签名 ipa 不能直接安装，需要用 AltStore / Sideloadly 等工具用自己的 Apple ID 重签。
+name: Build iOS app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $latest"
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+
+      - name: Build for simulator (no signing)
+        run: |
+          xcodebuild \
+            -project RateConverter.xcodeproj \
+            -scheme RateConverter \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package the simulator build
+        run: |
+          cd "$GITHUB_WORKSPACE/ios/build/Build/Products/Debug-iphonesimulator"
+          zip -qry "$GITHUB_WORKSPACE/RateConverter-simulator.zip" RateConverter.app
+
+      - name: Build unsigned device build
+        run: |
+          xcodebuild \
+            -project RateConverter.xcodeproj \
+            -scheme RateConverter \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned ipa
+        run: |
+          cd "$GITHUB_WORKSPACE/ios/build/Build/Products/Release-iphoneos"
+          mkdir -p "$GITHUB_WORKSPACE/Payload"
+          cp -R RateConverter.app "$GITHUB_WORKSPACE/Payload/"
+          cd "$GITHUB_WORKSPACE"
+          zip -qry RateConverter-unsigned.ipa Payload
+          rm -rf Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RateConverter-ios
+          path: |
+            RateConverter-simulator.zip
+            RateConverter-unsigned.ipa
+          if-no-files-found: error
