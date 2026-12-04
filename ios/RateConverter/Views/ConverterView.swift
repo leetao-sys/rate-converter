@@ -5,6 +5,7 @@ struct ConverterView: View {
     @FocusState private var focusedID: UUID?
     @State private var showingAdd = false
     @State private var showingStatusDetail = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -42,6 +43,12 @@ struct ConverterView: View {
             .onChange(of: focusedID) { oldValue, _ in
                 // 离开输入框时把表达式换算成结果（对应桌面版的 Commit）
                 if let oldValue { model.commit(oldValue) }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // 从后台切回来时，如果上次拉取失败或数据太旧就补一次
+                if phase == .active, model.shouldRefreshOnActivate {
+                    Task { await model.refresh() }
+                }
             }
             .alert("汇率状态", isPresented: $showingStatusDetail) {
                 Button("好", role: .cancel) {}

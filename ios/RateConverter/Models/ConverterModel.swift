@@ -54,8 +54,23 @@ final class ConverterModel: ObservableObject {
     // MARK: - 启动与刷新
 
     @MainActor func bootstrap() async {
-        // 启动时先显示缓存，再拉取最新汇率
+        // 启动时先显示缓存，再拉取最新汇率。
+        // 刚启动时网络常常还没就绪，失败后自动再试两次，不必手动点刷新。
         await refresh()
+        var attempt = 0
+        while cache == nil, attempt < 2, !Task.isCancelled {
+            attempt += 1
+            try? await Task.sleep(nanoseconds: UInt64(attempt) * 4_000_000_000)
+            await refresh()
+        }
+    }
+
+    /// 回到前台时是否值得再拉一次
+    var shouldRefreshOnActivate: Bool {
+        if isFetching { return false }
+        guard let cache else { return true }
+        if lastError != nil { return true }
+        return cache.age > 6 * 3600
     }
 
     @MainActor func runAutoRefresh() async {
@@ -241,12 +256,19 @@ final class ConverterModel: ObservableObject {
             statusTone = .error
             return
         }
+        let dataTime = Self.dayFormatter.string(from: cache.updated)
         if lastError != nil {
-            statusText = "联网失败，使用缓存汇率（\(Self.dayFormatter.string(from: cache.updated))）"
+            statusText = "联网失败，使用缓存汇率（数据更新于 \(dataTime)）"
             statusTone = .warn
             return
         }
-        statusText = "汇率更新于 \(Self.dayFormatter.string(from: cache.updated)) · 来源 \(cache.source)"
+        // 日更数据源超过 2 天没更新时提醒，避免一直拿旧价换算
+        if cache.age > 48 * 3600 {
+            statusText = "数据停在 \(dataTime) · 已 \(Int(cache.age / 86_400)) 天未更新"
+            statusTone = .warn
+            return
+        }
+        statusText = "汇率更新于 \(dataTime) · 来源 \(cache.source)"
         statusTone = .normal
     }
 
@@ -254,8 +276,14 @@ final class ConverterModel: ObservableObject {
     var statusDetail: String {
         var lines = [statusText]
         if let lastError { lines.append("错误：\(lastError)") }
-        if let cache { lines.append("共 \(cache.rates.count) 种货币") }
-        lines.append("免费数据源每日更新，仅供参考")
+        if let cache {
+            lines.append("数据更新时间：\(Self.dayFormatter.string(from: cache.updated))（数据源标注）")
+            if let fetched = cache.fetchedAt {
+                lines.append("上次成功刷新：\(Self.dayFormatter.string(from: fetched))")
+            }
+            lines.append("来源：\(cache.source) · \(cache.rates.count) 种货币")
+        }
+        lines.append("数据源每日更新一次；断网时继续用上次缓存换算")
         return lines.joined(separator: "\n")
     }
 

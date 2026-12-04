@@ -95,7 +95,7 @@ enum RateService {
         guard rates.count >= 10, rates["CNY"] != nil else {
             throw RateServiceError.incomplete
         }
-        return RateCache(rates: rates, updated: updated, source: source)
+        return RateCache(rates: rates, updated: updated, source: source, fetchedAt: Date())
     }
 
     private static func getJSON(_ urlString: String) async throws -> [String: Any] {

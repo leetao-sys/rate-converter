@@ -20,6 +20,14 @@ struct AppSettings: Codable {
 /// 汇率缓存，全部以 1 USD 为基准
 struct RateCache: Codable {
     var rates: [String: Double]
+    /// 数据源自己标注的更新时刻（日更接口一般是 UTC 零点，即北京时间早上 8 点）
     var updated: Date
     var source: String
+    /// 本机上次成功拉取的时刻；旧缓存没有这个字段，所以是可选的
+    var fetchedAt: Date?
+
+    /// 数据已经放了多久
+    var age: TimeInterval {
+        Date().timeIntervalSince(updated)
+    }
 }
