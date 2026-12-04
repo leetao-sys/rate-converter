@@ -12,6 +12,8 @@ iOS 应用只能在 macOS 上用 Xcode 编译，Windows 上无法生成 ipa。
 | Xcode | Xcode 27（含 iOS 27 SDK、Swift 6.4） |
 | 部署目标 | iOS 17.0（用 iOS 27 SDK 构建，向前兼容） |
 
+没有 Mac 也可以：`.github/workflows/ios.yml` 在 GitHub 的 `xcode-27` runner（macOS + Xcode 27.1）上编译，产出未签名 ipa。
+
 ## 运行
 
 1. 用 Xcode 打开 `ios/RateConverter.xcodeproj`
@@ -29,9 +31,20 @@ xcodebuild -project RateConverter.xcodeproj -scheme RateConverter \
 
 ## 上架 / 装到手机
 
-- **App Store**：App Store Connect 建应用 → Xcode 里 Product → Archive → Distribute App
-- **免费 Apple ID**：直接选真机运行即可自签，证书 7 天过期，到期重新运行一次
-- **没有 Mac**：`ci/ios-build.yml` 是一份 GitHub Actions 配置，复制到仓库的 `.github/workflows/` 就能用 macOS runner 编译，产出模拟器包和未签名的 ipa（可再用 AltStore / Sideloadly 用自己的 Apple ID 重签）
+已经有一份编译好的未签名包，可以直接下载重签：
+
+```
+https://github.com/leetao-sys/rate-converter/releases/download/ios-v1.0.0/RateConverter-unsigned.ipa
+```
+
+重签安装的几条路：
+
+- **AltStore / Sideloadly / 爱思助手**：用你自己的 Apple ID 重签，免费证书 7 天有效，到期重签一次；首次运行要在「设置 → 通用 → VPN与设备管理」里信任证书
+- **付费开发者账号**：签名有效期 1 年，可以长期使用
+- **App Store**：Xcode 里 Product → Archive → Distribute App，需要开发者账号和审核
+- **有 Mac**：直接在 Xcode 里选真机运行，Xcode 会自动签名
+
+重新出包：`.github/workflows/ios.yml` 已配好，push 到 `ios-ipa-build` 分支或手动触发 workflow 即可，产物同时上传为 artifact 并挂到 release 上。
 
 ## 与桌面版的功能对应
 
@@ -77,11 +90,16 @@ powershell -ExecutionPolicy Bypass -File tools\make-ios-icon.ps1
 
 ## 这个工程验证到什么程度
 
-这些是在 Windows 上能做的检查，已经跑过并通过：
+已通过 GitHub 的 `xcode-27` runner 用 **Xcode 27.1 / iOS 27.1 SDK** 编译成功，产物是未签名的 `RateConverter-unsigned.ipa`：
+
+- 真机 Release 构建（arm64）通过，Xcode 工程、scheme、资源目录都被真实编译验证过
+- 产物结构正确：`Payload/RateConverter.app`，`MinimumOSVersion 17.0`，`DTSDKName iphoneos27.1`，无 `_CodeSignature`（未签名，符合预期）
+
+另外在 Windows 上做的静态检查：
 
 - 11 个 Swift 文件全部通过 tree-sitter 语法解析，无语法错误
 - `project.pbxproj` 能按 OpenStep plist 解析；43 个对象、42 处引用全部对得上；Sources 编译清单与磁盘上的文件一一对应
 - 货币表与 C# 原版**逐行一致**（159 行代码、中文名、符号，以及小数位集合、固定配色、调色板）
 - 图标是 1024×1024、无透明通道的 PNG
 
-**没有验证**：真实编译。这台机器是 Windows，没有 Xcode，所以 `swiftc` 的类型检查一次都没跑过。第一次在 Mac 上构建如果报错，最可能是签名配置或 Xcode 版本差异；语法层面已经用解析器确认过。
+**没有验证**：真机运行与 App Store 审核。签名后的安装、以及不同机型上的界面表现需要你自己确认。
